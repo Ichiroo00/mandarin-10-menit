@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mandarin 10 Menit</title>
+<meta name="claude:search" content="Program belajar bahasa Mandarin 12 minggu, 10 menit per hari. Berisi kartu kosakata dengan hanzi, pinyin, arti dan tombol audio, latihan empat nada, timer harian, kuis dengar, dan centang kemajuan.">
+<style>
+:root{--bg:#fbf6ee;--card:#fff;--ink:#231c1a;--mute:#766a65;--red:#b3261e;--line:#eadfd2;--soft:#fbeae6}
+@media (prefers-color-scheme:dark){:root{--bg:#171312;--card:#221c1a;--ink:#f4ece6;--mute:#b3a49d;--red:#ff7a6b;--line:#3a302c;--soft:#3a2420}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+h1{margin:0;font-size:1.6rem}h2{margin:0 0 10px;font-size:1.1rem}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;min-height:40px}
+button.on{background:var(--red);border-color:var(--red);color:var(--card);font-weight:600}
+.mute{color:var(--mute);font-size:.9rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.word{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.word div{flex:1;min-width:0}
+.hz{font-size:1.7rem;line-height:1.2}
+.py{color:var(--red);font-weight:600}
+.bar{height:10px;background:var(--soft);border-radius:9px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:var(--red)}
+#clock{font-size:2.4rem;font-variant-numeric:tabular-nums;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header style="margin-bottom:14px">
+<h1>学中文 · Mandarin 10 Menit</h1>
+<div class="mute">Program 12 minggu. Ketuk 🔊 untuk mendengar, 🐢 untuk versi lambat.</div>
+<div class="bar"><i id="fill"></i></div>
+<div class="mute" id="total"></div>
+<div class="mute" id="voice" role="status"></div>
+</header>
+
+<section>
+<h2>Empat nada</h2>
+<div class="row" id="tones"></div>
+<div class="mute" style="margin-top:8px">Nada 1 datar, 2 naik, 3 rendah (turun lalu naik), 4 turun tajam.</div>
+</section>
+
+<section>
+<h2>Pilih minggu</h2>
+<div class="row" id="weeks"></div>
+</section>
+
+<section>
+<h2 id="theme"></h2>
+<div id="words"></div>
+</section>
+
+<section>
+<h2>Latihan hari ini (10 menit)</h2>
+<div class="row" id="days"></div>
+<ol id="steps"></ol>
+<div class="row"><span id="clock">10:00</span><button id="start">Mulai timer</button><button id="reset">Ulang</button></div>
+<div style="margin-top:12px"><button id="done"></button></div>
+</section>
+
+<section>
+<h2>Kuis dengar</h2>
+<div class="mute">Dengarkan, lalu pilih artinya.</div>
+<p><button id="ask">🔊 Putar soal</button></p>
+<div class="row" id="choices"></div>
+<p id="result" role="status"></p>
+</section>
+</main>
+<script>
+const W=[
+["Nada & sapaan","你好,nǐ hǎo,halo|谢谢,xièxie,terima kasih|不客气,bú kèqi,sama-sama|对不起,duìbuqǐ,maaf|再见,zàijiàn,sampai jumpa"],
+["Perkenalan","我叫,wǒ jiào,nama saya|我是,wǒ shì,saya adalah|你叫什么名字？,nǐ jiào shénme míngzi?,siapa namamu?|很高兴认识你,hěn gāoxìng rènshi nǐ,senang berkenalan"],
+["Angka","一,yī,satu|二,èr,dua|三,sān,tiga|四,sì,empat|五,wǔ,lima|六,liù,enam|七,qī,tujuh|八,bā,delapan|九,jiǔ,sembilan|十,shí,sepuluh|多少,duōshao,berapa"],
+["Waktu","今天,jīntiān,hari ini|明天,míngtiān,besok|昨天,zuótiān,kemarin|星期一,xīngqīyī,Senin|现在几点？,xiànzài jǐ diǎn?,jam berapa sekarang?"],
+["Orang sekitar","家,jiā,rumah atau keluarga|爸爸,bàba,ayah|妈妈,māma,ibu|朋友,péngyou,teman|同事,tóngshì,rekan kerja|我有,wǒ yǒu,saya punya"],
+["Makan & belanja","我要,wǒ yào,saya mau|水,shuǐ,air|米饭,mǐfàn,nasi|茶,chá,teh|多少钱？,duōshao qián?,berapa harganya?|太贵了,tài guì le,terlalu mahal"],
+["Arah & lokasi","在哪里？,zài nǎlǐ?,di mana?|这里,zhèlǐ,di sini|那里,nàlǐ,di sana|左,zuǒ,kiri|右,yòu,kanan|前面,qiánmiàn,depan"],
+["Tempat kerja","工作,gōngzuò,kerja|公司,gōngsī,perusahaan|工厂,gōngchǎng,pabrik|经理,jīnglǐ,manajer|开会,kāihuì,rapat"],
+["Gudang","仓库,cāngkù,gudang|货物,huòwù,barang|数量,shùliàng,jumlah|库存,kùcún,stok|入库,rùkù,barang masuk|出库,chūkù,barang keluar"],
+["Tank farm & kimia","储罐,chǔguàn,tangki|化学品,huàxuépǐn,bahan kimia|液体,yètǐ,cairan|阀门,fámén,katup|泵,bèng,pompa|泄漏,xièlòu,bocor"],
+["K3","安全,ānquán,aman|危险,wēixiǎn,bahaya|小心,xiǎoxīn,hati-hati|禁止吸烟,jìnzhǐ xīyān,dilarang merokok|安全帽,ānquánmào,helm keselamatan|请戴手套,qǐng dài shǒutào,silakan pakai sarung tangan"],
+["Sistem manajemen","质量,zhìliàng,mutu|环境,huánjìng,lingkungan|清真,qīngzhēn,halal|文件,wénjiàn,dokumen|标准,biāozhǔn,standar|检查,jiǎnchá,periksa"]
+].map(([t,s])=>({t,w:s.split("|").map(x=>x.split(","))}));
+const D=[
+["Dengarkan semua kata minggu ini","Pelajari separuh pertama kosakata","Ucapkan tanpa melihat"],
+["Ulang kosakata hari 1","Pelajari sisa kosakata","Latih nada, rekam suara"],
+["Putar semua kata, tebak artinya","Tulis 3 hanzi","Tebak arti dari hanzi"],
+["Ulang kartu kosakata","Susun 3 kalimat","Baca kalimat dengan keras"],
+["Ulang kalimat kemarin","Dengarkan audio atau video pemula","Tirukan 3 kalimat"],
+["Ulang kartu kosakata","Simulasi percakapan","Catat kata yang sulit"],
+["Kerjakan kuis dengar","Ulang kata sulit","Rekam perkenalan singkat"]];
+const $=i=>document.getElementById(i);
+let S={w:0,d:0,done:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem("mandarin10"))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem("mandarin10",JSON.stringify(S))}catch(e){}};
+const synth=window.speechSynthesis;
+function say(text,rate){
+  if(!synth){$("voice").textContent="Browser ini tidak mendukung audio. Coba Chrome atau Safari.";return}
+  const u=new SpeechSynthesisUtterance(text);u.lang="zh-CN";u.rate=rate||0.85;
+  const vs=synth.getVoices(),v=vs.find(v=>/^(zh[-_]CN|cmn)/i.test(v.lang));
+  if(v)u.voice=v;
+  $("voice").textContent=vs.length&&!v?"Suara Mandarin belum terpasang di perangkat ini. Tambahkan di pengaturan text-to-speech.":"";
+  synth.cancel();synth.speak(u);
+}
+function btn(label,fn,on){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;if(on)b.className="on";return b}
+[["妈","mā · ibu"],["麻","má · rami"],["马","mǎ · kuda"],["骂","mà · memarahi"]].forEach(([h,l])=>$("tones").append(btn("🔊 "+h+" "+l,()=>say(h,0.7))));
+let answer;
+function render(){
+  const wk=W[S.w];
+  $("weeks").replaceChildren(...W.map((_,i)=>btn(i+1,()=>{S.w=i;answer=null;$("choices").replaceChildren();$("result").textContent="";save();render()},i===S.w)));
+  $("theme").textContent="Minggu "+(S.w+1)+": "+wk.t;
+  $("words").replaceChildren(...wk.w.map(([h,p,a])=>{
+    const r=document.createElement("div");r.className="word";
+    r.innerHTML='<div><span class="hz" lang="zh-CN">'+h+'</span><br><span class="py">'+p+'</span> · '+a+'</div>';
+    const f=btn("🔊",()=>say(h)),s=btn("🐢",()=>say(h,0.5));
+    f.setAttribute("aria-label","Putar "+p);s.setAttribute("aria-label","Putar lambat "+p);r.append(f,s);return r}));
+  $("days").replaceChildren(...D.map((_,i)=>btn((S.done[S.w+"-"+i]?"✓ ":"")+"H"+(i+1),()=>{S.d=i;save();render()},i===S.d)));
+  $("steps").replaceChildren(...D[S.d].map((t,i)=>{const l=document.createElement("li");l.textContent=[3,5,2][i]+" menit: "+t;return l}));
+  const ok=S.done[S.w+"-"+S.d];
+  $("done").textContent=ok?"✓ Selesai (ketuk untuk batal)":"Tandai H"+(S.d+1)+" selesai";
+  $("done").className=ok?"on":"";
+  const n=Object.keys(S.done).length;
+  $("total").textContent=n+" dari 84 hari selesai";
+  $("fill").style.width=n/84*100+"%";
+}
+$("done").onclick=()=>{const k=S.w+"-"+S.d;S.done[k]?delete S.done[k]:S.done[k]=1;save();render()};
+let left=600,timer,end;
+const show=()=>$("clock").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
+const stop=()=>{clearInterval(timer);timer=null;$("start").textContent="Mulai timer"};
+$("start").onclick=()=>{
+  if(timer){stop();return}
+  if(!left)left=600;
+  end=Date.now()+left*1000;$("start").textContent="Jeda";
+  timer=setInterval(()=>{left=Math.max(0,Math.round((end-Date.now())/1000));show();if(!left){stop();say("很好")}},250);
+};
+$("reset").onclick=()=>{stop();left=600;show()};
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+$("ask").onclick=()=>{
+  if(answer){say(answer[0]);return}
+  const list=mix([...W[S.w].w]);answer=list[0];say(answer[0]);$("result").textContent="";
+  $("choices").replaceChildren(...mix(list.slice(0,3)).map(x=>btn(x[2],()=>{
+    if(!answer)return;
+    $("result").textContent=(x===answer?"✅ Benar! ":"❌ Belum tepat. ")+answer[0]+" ("+answer[1]+") = "+answer[2];
+    answer=null;$("ask").textContent="🔊 Soal berikutnya";
+  })));
+  $("ask").textContent="🔊 Putar ulang";
+};
+if(synth)synth.getVoices();
+render();
+</script>
+</body>
+</html>
